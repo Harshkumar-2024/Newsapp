@@ -28,6 +28,20 @@
   color: #61dafb;
 }
 
+.card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.card:hover {
+  transform: translateY(-8px) scale(1.03);
+  box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+}
+
+.card img {
+  transition: transform 0.5s ease;
+}
+
+
 @keyframes App-logo-spin {
   from {
     transform: rotate(0deg);
