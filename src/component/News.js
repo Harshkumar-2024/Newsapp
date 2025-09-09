@@ -1,120 +1,83 @@
-import React, { Component } from 'react'
-import NewsItem from './NewsItem'
-import Spinner from './Spinner'
-import PropTypes from 'prop-types'
-import InfiniteScroll from "react-infinite-scroll-component"
+import React, { useEffect, useState } from 'react';
+import NewsItem from './NewsItem';
+import Spinner from './Spinner';
+import PropTypes from 'prop-types';
+import InfiniteScroll from "react-infinite-scroll-component";
 
-export class News extends Component {
-  // default props in case none are passed
-  static defaultProps = {
-    country: 'us',
-    pageSize: 8,
-    category: 'general',
-  }
+const News = ({ country, category, pageSize, setProgress }) => {
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalResults, setTotalResults] = useState(0);
 
-  // validate props types
-  static propTypes = {
-    country: PropTypes.string,
-    pageSize: PropTypes.number,
-    category: PropTypes.string,
-  }
-
-  capitalizeFirstLetter = (string) => {
+  const capitalizeFirstLetter = (string) => {
     return string.charAt(0).toUpperCase() + string.slice(1);
   }
 
-  constructor(props) {
-    super(props);
-    this.state = {
-      articles: [],
-      loading: true,
-      page: 1,
-      totalResults: 0
-    };
-    document.title = `${this.capitalizeFirstLetter(this.props.category)} - The Daily Chaos`;
-  }
+  // Fetch news function
+  // Fetch news function
+const fetchNews = async (pageNum = 1, reset = false, showProgress = true) => {
+  if (showProgress) setProgress(10);
+  setLoading(true);
 
-  // 🔥 fetch data (initial load)
-  async componentDidMount() {
-    this.fetchNews(1); // load page 1 by default
-  }
+  const url = `https://newsapi.org/v2/top-headlines?country=${country}&category=${category}&apiKey=cb377c67c6954e1d914bda6ada7c3475&page=${pageNum}&pageSize=${pageSize}`;
 
-  // 🔥 re-fetch data when category/country/pageSize changes (important for Router)
-  async componentDidUpdate(prevProps) {
-    if (
-      prevProps.category !== this.props.category ||
-      prevProps.country !== this.props.country ||
-      prevProps.pageSize !== this.props.pageSize
-    ) {
-      this.fetchNews(1); // reset to page 1 when props change
+  try {
+    const response = await fetch(url);
+    const data = await response.json();
+    if (showProgress) setProgress(70);
+
+    if (reset || pageNum === 1) {
+      setArticles(data.articles || []);
+    } else {
+      setArticles(prevArticles => [...prevArticles, ...(data.articles || [])]);
     }
+
+    setPage(pageNum);
+    setTotalResults(data.totalResults || 0);
+    setLoading(false);
+    if (showProgress) setProgress(100);
+  } catch (error) {
+    console.error('Error fetching news:', error);
+    setLoading(false);
+    if (showProgress) setProgress(100);
   }
+};
 
-  // reusable function for fetching news
-  fetchNews = async (page) => {
-    const { country, category, pageSize } = this.props;
-    this.props.setProgress(10);
-    let url = `https://newsapi.org/v2/top-headlines?country=${country}&category=${category}&apiKey=cb377c67c6954e1d914bda6ada7c3475&page=${page}&pageSize=${pageSize}`;
+  // Initial load & refetch on category/country/pageSize change
+  useEffect(() => {
+    document.title =`${capitalizeFirstLetter(category)} - The Daily Chaos`
+    setArticles([]);
+    setPage(1);
+    setTotalResults(0);
+    fetchNews(1, true, true); // show progress bar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category, country, pageSize]); //Here this above line disable warning in console
 
-    this.setState({ loading: true });
-    let data = await fetch(url);
-    let parsedData = await data.json();
-    this.setState({
-      page: page,
-      articles: parsedData.articles || [],
-      totalResults: parsedData.totalResults || 0,
-      loading: false
-    });
-    this.props.setProgress(100);
-  }
-
-  // handle prev page
-  handlePrevClick = () => {
-    this.fetchNews(this.state.page - 1);
-  }
-
-  // handle next page
-  handleNextClick = () => {
-    this.fetchNews(this.state.page + 1);
-  }
-
-  fetchMoreData = async () => {
-  let nextPage = this.state.page + 1;   // define the next page
-  this.setState({ page: nextPage });
-
-  const { country, category, pageSize } = this.props;
-  let url = `https://newsapi.org/v2/top-headlines?country=${country}&category=${category}&apiKey=cb377c67c6954e1d914bda6ada7c3475&page=${nextPage}&pageSize=${pageSize}`;
-
-  let data = await fetch(url);
-  let parsedData = await data.json();
-
-  this.setState({
-    articles: this.state.articles.concat(parsedData.articles),
-    totalResults: parsedData.totalResults || 0,
-    
-  });
+  // Fetch more data for infinite scroll
+  const fetchMoreData = async () => {
+  await fetchNews(page + 1, false, false); // no progress bar
 };
 
 
-  render() {
-    return (
-      <>
-        <h1 className="text-center" style={{ margin: '35px 0px' }}>
-          The Daily Chaos - Top {this.capitalizeFirstLetter(this.props.category)} Headlines </h1>
+  return (
+    <>
+      <h1 className="text-center" style={{ margin: '35px 0px',marginTop:'90px'}}>
+        The Daily Chaos - Top {capitalizeFirstLetter(category)} Headlines
+      </h1>
 
-        {/* show spinner while loading */}
-        {this.state.loading && <Spinner />}
-        <InfiniteScroll
-          dataLength={this.state.articles.length}
-          next={this.fetchMoreData}
-          hasMore={this.state.articles.length != this.state.totalResults}
-          loader={<Spinner/>}
-        >
-          <div className="container">
+      {loading && articles.length === 0 && <Spinner />}
+
+      <InfiniteScroll
+        dataLength={articles.length}
+        next={fetchMoreData}
+        hasMore={articles.length < totalResults}
+        loader={<Spinner />}
+      >
+        <div className="container">
           <div className="row">
-            {/* render news only when not loading */}
-            {this.state.articles.map((element) => (
-              <div className="col-md-4" key={element.url}>
+            {articles.map((element, index) => (
+              <div className="col-md-4" key={`${element.url}-${index}`}>
                 <NewsItem
                   title={element.title ? element.title.slice(0, 45) : ""}
                   description={element.description ? element.description.slice(0, 88) : ""}
@@ -122,18 +85,30 @@ export class News extends Component {
                   newsUrl={element.url}
                   author={element.author}
                   date={element.publishedAt}
-                  source={element.source.name}
+                  source={element.source?.name || "Unknown"}
                 />
               </div>
             ))}
           </div>
+        </div>
+      </InfiniteScroll>
+    </>
+  );
+};
 
-          </div>
-        </InfiniteScroll>
-        {/* Pagination buttons */}
-      </>
-    )
-  }
-}
+// Default props
+News.defaultProps = {
+  country: 'us',
+  pageSize: 8,
+  category: 'general',
+};
 
-export default News
+// PropTypes validation
+News.propTypes = {
+  country: PropTypes.string,
+  pageSize: PropTypes.number,
+  category: PropTypes.string,
+  setProgress: PropTypes.func.isRequired,
+};
+
+export default News;
